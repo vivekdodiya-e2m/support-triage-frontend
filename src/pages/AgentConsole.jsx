@@ -7,6 +7,7 @@ import {
   getConversationTimeline,
   updateTicketStatus,
   assignTicket,
+  login,
 } from "../services/api";
 
 function AgentConsole() {
@@ -105,6 +106,10 @@ function AgentConsole() {
     try {
       setLoading(true);
       setError("");
+
+      if (!localStorage.getItem("supportflow_token")) {
+        await login("admin@supportflow.test", "demo-admin", "admin");
+      }
 
       const [conversationData, ticketData] = await Promise.all([
         getConversations(),

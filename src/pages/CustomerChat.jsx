@@ -5,6 +5,7 @@ import { Send, Bot, User, LoaderCircle } from "lucide-react";
 import {
   createConversation,
   sendMessage,
+  login,
 } from "../services/api";
 
 export default function CustomerChat() {
@@ -41,6 +42,10 @@ export default function CustomerChat() {
 
     try {
       let activeConversationId = conversationId;
+
+      if (!localStorage.getItem("supportflow_token")) {
+        await login("admin@supportflow.test", "demo-admin", "admin");
+      }
 
       if (!activeConversationId) {
         const conversation = await createConversation(customerId);

@@ -8,6 +8,26 @@ const api = axios.create({
   },
 });
 
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("supportflow_token");
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+export const login = async (email, password, role = "agent") => {
+  const response = await api.post("/api/auth/login", {
+    email,
+    password,
+    role,
+  });
+  if (response.data?.access_token) {
+    localStorage.setItem("supportflow_token", response.data.access_token);
+  }
+  return response.data;
+};
+
 export const createConversation = async (customerId) => {
   const response = await api.post("/api/conversations", {
     customer_id: customerId,
