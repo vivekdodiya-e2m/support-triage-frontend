@@ -5,6 +5,8 @@ import {
   getConversations,
   getTickets,
   getConversationTimeline,
+  updateTicketStatus,
+  assignTicket,
 } from "../services/api";
 
 function AgentConsole() {
@@ -32,7 +34,68 @@ function AgentConsole() {
   // ==========================================
 
   const [ticketFilter, setTicketFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [teamFilter, setTeamFilter] = useState("all");
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const [updatingTicketId, setUpdatingTicketId] = useState(null);
+  const [ticketActionMessage, setTicketActionMessage] = useState("");
+  const [ticketActionError, setTicketActionError] = useState("");
+
+  const handleTicketStatusChange = async (ticketId, nextStatus) => {
+    try {
+      setUpdatingTicketId(ticketId);
+      setTicketActionMessage("");
+      setTicketActionError("");
+
+      const updated = await updateTicketStatus(ticketId, nextStatus);
+
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
+      );
+
+      if (selectedTicket && selectedTicket.id === ticketId) {
+        setSelectedTicket((prev) => ({ ...prev, ...updated }));
+      }
+
+      setTicketActionMessage(
+        `Ticket ${updated.ticket_number} marked as ${updated.status}.`
+      );
+      await loadDashboard();
+    } catch (err) {
+      console.error(err);
+      setTicketActionError("Failed to update ticket status.");
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
+
+  const handleTicketAssign = async (ticketId, assignedTeam) => {
+    try {
+      setUpdatingTicketId(ticketId);
+      setTicketActionMessage("");
+      setTicketActionError("");
+
+      const updated = await assignTicket(ticketId, assignedTeam);
+
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
+      );
+
+      if (selectedTicket && selectedTicket.id === ticketId) {
+        setSelectedTicket((prev) => ({ ...prev, ...updated }));
+      }
+
+      setTicketActionMessage(
+        `Ticket ${updated.ticket_number} assigned to ${updated.assigned_team}.`
+      );
+      await loadDashboard();
+    } catch (err) {
+      console.error(err);
+      setTicketActionError("Failed to assign ticket.");
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
 
   // ==========================================
   // LOAD DASHBOARD DATA
@@ -105,9 +168,13 @@ function AgentConsole() {
   ).length;
 
   const filteredTickets = tickets.filter((ticket) => {
-    if (ticketFilter === "all") return true;
+    if (ticketFilter !== "all" && ticket.status !== ticketFilter) return false;
+    if (priorityFilter !== "all" && ticket.priority !== priorityFilter)
+      return false;
+    if (teamFilter !== "all" && ticket.assigned_team !== teamFilter)
+      return false;
 
-    return ticket.status === ticketFilter;
+    return true;
   });
 
   // ==========================================
@@ -418,14 +485,37 @@ function AgentConsole() {
             </p>
           </div>
 
-          <select
-            value={ticketFilter}
-            onChange={(event) => setTicketFilter(event.target.value)}
-          >
-            <option value="all">All Tickets</option>
-            <option value="open">Open</option>
-            <option value="resolved">Resolved</option>
-          </select>
+          <div className="ticket-filters">
+            <select
+              value={ticketFilter}
+              onChange={(event) => setTicketFilter(event.target.value)}
+            >
+              <option value="all">All Statuses</option>
+              <option value="open">Open</option>
+              <option value="resolved">Resolved</option>
+            </select>
+
+            <select
+              value={priorityFilter}
+              onChange={(event) => setPriorityFilter(event.target.value)}
+            >
+              <option value="all">All Priorities</option>
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+              <option value="urgent">Urgent</option>
+            </select>
+
+            <select
+              value={teamFilter}
+              onChange={(event) => setTeamFilter(event.target.value)}
+            >
+              <option value="all">All Teams</option>
+              <option value="human_support">human_support</option>
+              <option value="billing_team">billing_team</option>
+              <option value="tech_ops">tech_ops</option>
+              <option value="sales_team">sales_team</option>
+            </select>
+          </div>
 
         </div>
 
@@ -516,6 +606,22 @@ function AgentConsole() {
                         onClick={() => setSelectedTicket(ticket)}
                       >
                         View
+                      </button>{" "}
+                      <button
+                        className="details-button"
+                        disabled={updatingTicketId === ticket.id}
+                        onClick={() =>
+                          handleTicketStatusChange(
+                            ticket.id,
+                            ticket.status === "open" ? "resolved" : "open"
+                          )
+                        }
+                      >
+                        {updatingTicketId === ticket.id
+                          ? "Updating..."
+                          : ticket.status === "open"
+                          ? "Resolve"
+                          : "Reopen"}
                       </button>
 
                     </td>
@@ -567,7 +673,18 @@ function AgentConsole() {
 
               <p>
                 <strong>Assigned Team:</strong>{" "}
-                {selectedTicket.assigned_team}
+                <select
+                  value={selectedTicket.assigned_team}
+                  disabled={updatingTicketId === selectedTicket.id}
+                  onChange={(event) =>
+                    handleTicketAssign(selectedTicket.id, event.target.value)
+                  }
+                >
+                  <option value="human_support">human_support</option>
+                  <option value="billing_team">billing_team</option>
+                  <option value="tech_ops">tech_ops</option>
+                  <option value="sales_team">sales_team</option>
+                </select>
               </p>
 
               <p>
@@ -593,15 +710,41 @@ function AgentConsole() {
 
             </div>
 
-            <button
-              className="conversation-link"
-              onClick={() => {
-                openConversation(selectedTicket.conversation_id);
-                setSelectedTicket(null);
-              }}
-            >
-              View Conversation Timeline →
-            </button>
+            {ticketActionMessage && (
+              <p className="status-feedback">{ticketActionMessage}</p>
+            )}
+            {ticketActionError && (
+              <p className="error-feedback">{ticketActionError}</p>
+            )}
+
+            <div className="ticket-detail-actions">
+              <button
+                className="details-button"
+                disabled={updatingTicketId === selectedTicket.id}
+                onClick={() =>
+                  handleTicketStatusChange(
+                    selectedTicket.id,
+                    selectedTicket.status === "open" ? "resolved" : "open"
+                  )
+                }
+              >
+                {updatingTicketId === selectedTicket.id
+                  ? "Updating..."
+                  : selectedTicket.status === "open"
+                  ? "Resolve Ticket"
+                  : "Reopen Ticket"}
+              </button>
+
+              <button
+                className="conversation-link"
+                onClick={() => {
+                  openConversation(selectedTicket.conversation_id);
+                  setSelectedTicket(null);
+                }}
+              >
+                View Conversation Timeline →
+              </button>
+            </div>
 
           </div>
 

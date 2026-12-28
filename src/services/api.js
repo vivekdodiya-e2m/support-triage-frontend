@@ -38,6 +38,20 @@ export const getTickets = async (status = null) => {
   return response.data;
 };
 
+export const updateTicketStatus = async (ticketId, status) => {
+  const response = await api.patch(`/api/tickets/${ticketId}/status`, {
+    status,
+  });
+  return response.data;
+};
+
+export const assignTicket = async (ticketId, assignedTeam) => {
+  const response = await api.patch(`/api/tickets/${ticketId}/assign`, {
+    assigned_team: assignedTeam,
+  });
+  return response.data;
+};
+
 
 export const getConversationTimeline = async (conversationId) => {
   const response = await api.get(
