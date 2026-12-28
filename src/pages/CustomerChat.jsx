@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Plus,
   RotateCcw,
+  Star,
 } from "lucide-react";
 import FormattedText from "../components/FormattedText";
 
@@ -15,6 +16,7 @@ import {
   createConversation,
   getConversationTimeline,
   getStoredUser,
+  rateConversation,
   sendMessage,
 } from "../services/api";
 
@@ -72,6 +74,9 @@ export default function CustomerChat({
   const [isBusyWarning, setIsBusyWarning] = useState(false);
   const [error, setError] = useState("");
   const [failedMessage, setFailedMessage] = useState(null);
+  const [rating, setRating] = useState(0);
+  const [ratingSubmitted, setRatingSubmitted] = useState(false);
+  const [ratingSaving, setRatingSaving] = useState(false);
 
   const messagesEndRef = useRef(null);
   const lastLoadedChatRef = useRef(null);
@@ -155,9 +160,26 @@ export default function CustomerChat({
     setMessages([WELCOME_MESSAGE]);
     setError("");
     setFailedMessage(null);
+    setRating(0);
+    setRatingSubmitted(false);
     localStorage.removeItem(idKey);
     localStorage.removeItem(msgKey);
     onNewChat?.();
+  };
+
+  const handleRate = async (stars) => {
+    if (!conversationId || ratingSaving) return;
+    setRating(stars);
+    setRatingSaving(true);
+    try {
+      await rateConversation(conversationId, stars);
+      setRatingSubmitted(true);
+      onConversationCreated?.(conversationId);
+    } catch {
+      setError("Could not save your rating. Please try again.");
+    } finally {
+      setRatingSaving(false);
+    }
   };
 
   const sendWithRetry = async (activeConversationId, content) => {
@@ -390,6 +412,50 @@ export default function CustomerChat({
 
           <div ref={messagesEndRef} />
         </div>
+
+        {conversationId && messages.length > 1 && (
+          <div
+            style={{
+              padding: "10px 20px",
+              borderTop: "1px solid var(--border-subtle)",
+              background: "var(--bg-canvas)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              fontSize: 12.5,
+              color: "#94a3b8",
+            }}
+          >
+            <span>
+              {ratingSubmitted
+                ? `Thanks for rating this chat ${rating}/5!`
+                : "How was your support experience?"}
+            </span>
+            <div style={{ display: "flex", gap: 4 }}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  disabled={ratingSaving}
+                  onClick={() => handleRate(star)}
+                  title={`Rate ${star} out of 5`}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    cursor: "pointer",
+                    padding: 2,
+                    color: star <= rating ? "#fbbf24" : "#475569",
+                  }}
+                >
+                  <Star
+                    size={16}
+                    fill={star <= rating ? "#fbbf24" : "none"}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <form
           className="sf-chat-input-bar"

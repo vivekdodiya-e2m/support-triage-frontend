@@ -122,4 +122,12 @@ export const getHandoffs = async () => {
   return response.data;
 };
 
+export const rateConversation = async (conversationId, rating, feedback = "") => {
+  const response = await api.post(`/api/conversations/${conversationId}/rating`, {
+    rating,
+    feedback: feedback || null,
+  });
+  return response.data;
+};
+
 export default api;

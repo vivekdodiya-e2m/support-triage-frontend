@@ -738,6 +738,7 @@ export default function AgentConsole() {
                           <th>Current agent</th>
                           <th>Category</th>
                           <th>Status</th>
+                          <th>CSAT</th>
                           <th>Updated</th>
                           <th></th>
                         </tr>
@@ -761,6 +762,15 @@ export default function AgentConsole() {
                               <td>{CATEGORY_LABELS[conv.current_agent] || "General"}</td>
                               <td>
                                 <span className={`sf-pill ${badge.cls}`}>● {badge.label}</span>
+                              </td>
+                              <td>
+                                {conv.rating ? (
+                                  <span style={{ color: "#fbbf24", fontWeight: 600 }}>
+                                    ★ {conv.rating}/5
+                                  </span>
+                                ) : (
+                                  <span style={{ color: "#64748b" }}>—</span>
+                                )}
                               </td>
                               <td>{formatRelativeTime(conv.created_at)}</td>
                               <td><ChevronRight size={15} color="#64748b" /></td>
