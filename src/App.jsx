@@ -10,6 +10,7 @@ function App() {
         <Route path="/" element={<Navigate to="/console" replace />} />
         <Route path="/console" element={<AgentConsole />} />
         <Route path="/chat" element={<CustomerChat />} />
+        <Route path="*" element={<Navigate to="/console" replace />} />
       </Routes>
     </BrowserRouter>
   );
