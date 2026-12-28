@@ -108,6 +108,7 @@ export default function AgentConsole() {
 
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const [activeChatId, setActiveChatId] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
 
@@ -150,12 +151,22 @@ export default function AgentConsole() {
     }
   };
 
+  const refreshConversations = async () => {
+    try {
+      const convData = await getConversations();
+      setConversations(convData.conversations || []);
+    } catch {
+      // ignore background refresh failures
+    }
+  };
+
   const handleLogout = () => {
     logout();
     setCurrentUser(null);
     setConversations([]);
     setTickets([]);
     setHandoffs([]);
+    setActiveChatId(null);
   };
 
   const loadDashboard = async () => {
@@ -427,14 +438,14 @@ export default function AgentConsole() {
           <div style={{ marginTop: 14, borderTop: "1px solid var(--border-subtle)", paddingTop: 12 }}>
             <div className="sf-nav-label">RECENT CHATS</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 160, overflowY: "auto" }}>
-              {conversations.slice(0, 6).map((c) => (
+              {conversations.slice(0, 8).map((c) => (
                 <button
                   key={c.conversation_id}
-                  className="sf-nav-item"
+                  className={`sf-nav-item ${activeTab === "chatbot" && activeChatId === c.conversation_id ? "active" : ""}`}
                   style={{ padding: "6px 10px", fontSize: 12.5 }}
                   onClick={() => {
+                    setActiveChatId(c.conversation_id);
                     setActiveTab("chatbot");
-                    openConversation(c.conversation_id);
                   }}
                 >
                   <MessageSquare size={13} />
@@ -867,7 +878,14 @@ export default function AgentConsole() {
                 </>
               )}
               {/* CHATBOT VIEW */}
-              {activeTab === "chatbot" && <CustomerChat embedded />}
+              {activeTab === "chatbot" && (
+                <CustomerChat
+                  embedded
+                  selectedChatId={activeChatId}
+                  onConversationCreated={refreshConversations}
+                  onNewChat={() => setActiveChatId(null)}
+                />
+              )}
             </>
           )}
         </main>
