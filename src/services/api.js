@@ -80,4 +80,9 @@ export const getConversationTimeline = async (conversationId) => {
   return response.data;
 };
 
+export const getHandoffs = async () => {
+  const response = await api.get("/api/handoffs");
+  return response.data;
+};
+
 export default api;

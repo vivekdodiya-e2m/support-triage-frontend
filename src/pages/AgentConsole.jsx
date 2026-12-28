@@ -1,106 +1,102 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  LayoutGrid,
+  MessageSquare,
+  ArrowLeftRight,
+  Ticket,
+  Search,
+  ExternalLink,
+  Sparkles,
+  Activity,
+  CheckCircle2,
+  Users,
+  ChevronRight,
+  X,
+} from "lucide-react";
 
 import {
   getConversations,
   getTickets,
+  getHandoffs,
   getConversationTimeline,
   updateTicketStatus,
   assignTicket,
   login,
 } from "../services/api";
 
-function AgentConsole() {
-  // ==========================================
-  // DASHBOARD STATE
-  // ==========================================
+const AGENT_LABELS = {
+  billing: "Billing Agent",
+  technical: "Technical Agent",
+  sales: "Sales Agent",
+  human: "Human Support",
+  router: "Router",
+};
 
+const CATEGORY_LABELS = {
+  billing: "Billing",
+  technical: "Technical Support",
+  sales: "Sales",
+  human: "Human Support",
+  router: "General",
+};
+
+function getInitials(name = "") {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join("") || "CU";
+}
+
+function formatRelativeTime(iso) {
+  if (!iso) return "Just now";
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const mins = Math.max(1, Math.floor(diffMs / 60000));
+  if (mins < 60) return `${mins} min ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs} hr ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
+function formatShortDate(iso) {
+  if (!iso) return "";
+  return new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function getConversationStatusBadge(conv) {
+  if (conv.current_agent === "human") {
+    return { label: "Escalated", cls: "escalated" };
+  }
+  if (conv.status === "resolved") {
+    return { label: "AI Resolved", cls: "resolved" };
+  }
+  return { label: "Active", cls: "active" };
+}
+
+export default function AgentConsole() {
+  const [activeTab, setActiveTab] = useState("dashboard");
   const [conversations, setConversations] = useState([]);
   const [tickets, setTickets] = useState([]);
-
+  const [handoffs, setHandoffs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // ==========================================
-  // CONVERSATION TIMELINE STATE
-  // ==========================================
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
-  const [timelineError, setTimelineError] = useState("");
 
-  // ==========================================
-  // TICKET MANAGEMENT STATE
-  // ==========================================
-
-  const [ticketFilter, setTicketFilter] = useState("all");
-  const [priorityFilter, setPriorityFilter] = useState("all");
-  const [teamFilter, setTeamFilter] = useState("all");
-  const [selectedTicket, setSelectedTicket] = useState(null);
   const [updatingTicketId, setUpdatingTicketId] = useState(null);
-  const [ticketActionMessage, setTicketActionMessage] = useState("");
-  const [ticketActionError, setTicketActionError] = useState("");
-
-  const handleTicketStatusChange = async (ticketId, nextStatus) => {
-    try {
-      setUpdatingTicketId(ticketId);
-      setTicketActionMessage("");
-      setTicketActionError("");
-
-      const updated = await updateTicketStatus(ticketId, nextStatus);
-
-      setTickets((prev) =>
-        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
-      );
-
-      if (selectedTicket && selectedTicket.id === ticketId) {
-        setSelectedTicket((prev) => ({ ...prev, ...updated }));
-      }
-
-      setTicketActionMessage(
-        `Ticket ${updated.ticket_number} marked as ${updated.status}.`
-      );
-      await loadDashboard();
-    } catch (err) {
-      console.error(err);
-      setTicketActionError("Failed to update ticket status.");
-    } finally {
-      setUpdatingTicketId(null);
-    }
-  };
-
-  const handleTicketAssign = async (ticketId, assignedTeam) => {
-    try {
-      setUpdatingTicketId(ticketId);
-      setTicketActionMessage("");
-      setTicketActionError("");
-
-      const updated = await assignTicket(ticketId, assignedTeam);
-
-      setTickets((prev) =>
-        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
-      );
-
-      if (selectedTicket && selectedTicket.id === ticketId) {
-        setSelectedTicket((prev) => ({ ...prev, ...updated }));
-      }
-
-      setTicketActionMessage(
-        `Ticket ${updated.ticket_number} assigned to ${updated.assigned_team}.`
-      );
-      await loadDashboard();
-    } catch (err) {
-      console.error(err);
-      setTicketActionError("Failed to assign ticket.");
-    } finally {
-      setUpdatingTicketId(null);
-    }
-  };
-
-  // ==========================================
-  // LOAD DASHBOARD DATA
-  // ==========================================
 
   const loadDashboard = async () => {
     try {
@@ -111,654 +107,600 @@ function AgentConsole() {
         await login("admin@supportflow.test", "demo-admin", "admin");
       }
 
-      const [conversationData, ticketData] = await Promise.all([
+      const [convData, ticketData, handoffData] = await Promise.all([
         getConversations(),
         getTickets(),
+        getHandoffs(),
       ]);
 
-      setConversations(conversationData.conversations || []);
+      setConversations(convData.conversations || []);
       setTickets(ticketData.tickets || []);
+      setHandoffs(handoffData.handoffs || []);
     } catch (err) {
-      console.error("Dashboard loading error:", err);
-      setError("Could not load dashboard data. Check backend connection.");
+      console.error(err);
+      setError("Could not load workspace data. Check backend connection.");
     } finally {
       setLoading(false);
     }
   };
 
-  // ==========================================
-  // LOAD CONVERSATION TIMELINE
-  // ==========================================
+  useEffect(() => {
+    loadDashboard();
+  }, []);
 
   const openConversation = async (conversationId) => {
     setSelectedConversation(conversationId);
-    setTimeline([]);
-    setTimelineError("");
     setTimelineLoading(true);
-
     try {
       const data = await getConversationTimeline(conversationId);
-
       setTimeline(data.timeline || []);
     } catch (err) {
-      console.error("Timeline loading error:", err);
-      setTimelineError("Could not load conversation timeline.");
+      console.error(err);
+      setTimeline([]);
     } finally {
       setTimelineLoading(false);
     }
   };
 
-  // ==========================================
-  // INITIAL DASHBOARD LOAD
-  // ==========================================
+  const handleTicketStatusChange = async (ticketId, nextStatus) => {
+    try {
+      setUpdatingTicketId(ticketId);
+      const updated = await updateTicketStatus(ticketId, nextStatus);
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
+      );
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
 
-  useEffect(() => {
-    loadDashboard();
-  }, []);
+  const handleTicketAssign = async (ticketId, assignedTeam) => {
+    try {
+      setUpdatingTicketId(ticketId);
+      const updated = await assignTicket(ticketId, assignedTeam);
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
+      );
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
 
-  // ==========================================
-  // DASHBOARD CALCULATIONS
-  // ==========================================
+  const activeCount = useMemo(
+    () => conversations.filter((c) => c.status === "open" && c.current_agent !== "human").length,
+    [conversations]
+  );
+  const aiResolvedCount = useMemo(
+    () => conversations.filter((c) => c.status === "resolved").length,
+    [conversations]
+  );
+  const escalatedCount = useMemo(
+    () => conversations.filter((c) => c.current_agent === "human").length,
+    [conversations]
+  );
 
-  const openTickets = tickets.filter(
-    (ticket) => ticket.status === "open"
-  ).length;
+  const filteredConversations = useMemo(() => {
+    return conversations.filter((c) => {
+      const matchesSearch =
+        !searchQuery ||
+        c.customer_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        String(c.conversation_id).includes(searchQuery);
+      const badge = getConversationStatusBadge(c);
+      const matchesStatus =
+        statusFilter === "all" ||
+        badge.cls === statusFilter;
+      return matchesSearch && matchesStatus;
+    });
+  }, [conversations, searchQuery, statusFilter]);
 
-  const resolvedTickets = tickets.filter(
-    (ticket) => ticket.status === "resolved"
-  ).length;
-
-  const openConversations = conversations.filter(
-    (conversation) => conversation.status === "open"
-  ).length;
-
-  const filteredTickets = tickets.filter((ticket) => {
-    if (ticketFilter !== "all" && ticket.status !== ticketFilter) return false;
-    if (priorityFilter !== "all" && ticket.priority !== priorityFilter)
-      return false;
-    if (teamFilter !== "all" && ticket.assigned_team !== teamFilter)
-      return false;
-
-    return true;
-  });
-
-  // ==========================================
-  // LOADING AND ERROR STATES
-  // ==========================================
-
-  if (loading) {
-    return (
-      <div className="dashboard-message">
-        Loading dashboard...
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="dashboard-message">
-        <p>{error}</p>
-        <button onClick={loadDashboard}>Try Again</button>
-      </div>
-    );
-  }
-
-  // ==========================================
-  // MAIN DASHBOARD
-  // ==========================================
+  const tabTitle =
+    activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
 
   return (
-    <div className="agent-dashboard">
-
-      {/* =====================================
-          DASHBOARD HEADER
-      ====================================== */}
-
-      <header className="dashboard-header">
-        <div>
-          <h1>Agent Console</h1>
-          <p>
-            Monitor conversations, agent handoffs and support tickets.
-          </p>
-        </div>
-
-        <button onClick={loadDashboard}>
-          Refresh
-        </button>
-      </header>
-
-      {/* =====================================
-          DASHBOARD STATISTICS
-      ====================================== */}
-
-      <section className="dashboard-stats">
-
-        <div className="stat-card">
-          <span>Total Conversations</span>
-          <h2>{conversations.length}</h2>
-        </div>
-
-        <div className="stat-card">
-          <span>Open Conversations</span>
-          <h2>{openConversations}</h2>
-        </div>
-
-        <div className="stat-card">
-          <span>Total Tickets</span>
-          <h2>{tickets.length}</h2>
-        </div>
-
-        <div className="stat-card">
-          <span>Open Tickets</span>
-          <h2>{openTickets}</h2>
-        </div>
-
-      </section>
-
-      {/* =====================================
-          CONVERSATION INBOX
-      ====================================== */}
-
-      <section className="dashboard-section">
-
-        <h2>Conversation Inbox</h2>
-
-        {conversations.length === 0 ? (
-          <p>No conversations found.</p>
-        ) : (
-
-          <div className="table-container">
-
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Customer</th>
-                  <th>Assigned Agent</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-
-              <tbody>
-
-                {conversations.map((conversation) => (
-
-                  <tr
-                    key={conversation.conversation_id}
-                    onClick={() =>
-                      openConversation(conversation.conversation_id)
-                    }
-                    className={`clickable-row ${
-                      selectedConversation === conversation.conversation_id
-                        ? "selected-row"
-                        : ""
-                    }`}
-                  >
-
-                    <td>
-                      #{conversation.conversation_id}
-                    </td>
-
-                    <td>
-                      {conversation.customer_name}
-                    </td>
-
-                    <td>
-                      {conversation.current_agent}
-                    </td>
-
-                    <td>
-                      <span className={`priority ${conversation.priority}`}>
-                        {conversation.priority}
-                      </span>
-                    </td>
-
-                    <td>
-                      <span className={`status ${conversation.status}`}>
-                        {conversation.status}
-                      </span>
-                    </td>
-
-                  </tr>
-
-                ))}
-
-              </tbody>
-            </table>
-
+    <div className="sf-shell">
+      {/* Sidebar */}
+      <aside className="sf-sidebar">
+        <div className="sf-brand">
+          <div className="sf-brand-icon">
+            <Sparkles size={16} />
           </div>
-        )}
+          <span>
+            SupportFlow <span className="sf-brand-ai">AI</span>
+          </span>
+        </div>
 
-        <p className="table-hint">
-          Click any conversation to view its complete timeline.
-        </p>
+        <div className="sf-workspace-card">
+          <div className="sf-workspace-avatar">H</div>
+          <div>
+            <div className="sf-workspace-title">Hosting Operations</div>
+            <div className="sf-workspace-sub">Support workspace</div>
+          </div>
+        </div>
 
-      </section>
+        <div className="sf-nav-label">WORKSPACE</div>
+        <nav className="sf-nav">
+          <button
+            className={`sf-nav-item ${activeTab === "dashboard" ? "active" : ""}`}
+            onClick={() => setActiveTab("dashboard")}
+          >
+            <LayoutGrid size={16} /> Dashboard
+          </button>
+          <button
+            className={`sf-nav-item ${activeTab === "conversations" ? "active" : ""}`}
+            onClick={() => setActiveTab("conversations")}
+          >
+            <MessageSquare size={16} /> Conversations
+          </button>
+          <button
+            className={`sf-nav-item ${activeTab === "handoffs" ? "active" : ""}`}
+            onClick={() => setActiveTab("handoffs")}
+          >
+            <ArrowLeftRight size={16} /> Handoffs
+          </button>
+          <button
+            className={`sf-nav-item ${activeTab === "tickets" ? "active" : ""}`}
+            onClick={() => setActiveTab("tickets")}
+          >
+            <Ticket size={16} /> Tickets
+          </button>
+        </nav>
 
-      {/* =====================================
-          CONVERSATION TIMELINE
-      ====================================== */}
-
-      {selectedConversation !== null && (
-
-        <section className="dashboard-section">
-
-          <div className="timeline-header">
-
+        <div className="sf-sidebar-footer">
+          <div className="sf-demo-pill">
+            <span className="sf-dot" /> Demo workspace
+          </div>
+          <div className="sf-user-card">
+            <div className="sf-user-avatar">AM</div>
             <div>
-              <h2>
-                Conversation #{selectedConversation}
-              </h2>
-
-              <p>
-                Messages and agent handoffs
-              </p>
+              <div className="sf-user-name">Alex Morgan</div>
+              <div className="sf-user-role">Support Admin</div>
             </div>
+          </div>
+        </div>
+      </aside>
 
-            <button
-              onClick={() => {
-                setSelectedConversation(null);
-                setTimeline([]);
-                setTimelineError("");
-              }}
-            >
-              Close
-            </button>
-
+      {/* Main Content */}
+      <div className="sf-main">
+        <header className="sf-topbar">
+          <div className="sf-breadcrumb">
+            <span>Workspace</span>
+            <span>›</span>
+            <strong>{tabTitle}</strong>
           </div>
 
-          {timelineLoading && (
-            <p className="dashboard-message">
-              Loading conversation timeline...
-            </p>
-          )}
+          <div className="sf-topbar-actions">
+            <span className="sf-mode-badge">
+              <span className="sf-dot" /> Demo mode
+            </span>
+            <Link to="/chat" className="sf-chat-link">
+              <MessageSquare size={14} /> Customer Chat <ExternalLink size={13} />
+            </Link>
+          </div>
+        </header>
 
-          {timelineError && (
-            <p className="timeline-error">
-              {timelineError}
-            </p>
-          )}
+        <main className="sf-content">
+          {loading ? (
+            <div className="sf-card">Loading workspace data...</div>
+          ) : error ? (
+            <div className="sf-card">
+              <p style={{ marginBottom: 12 }}>{error}</p>
+              <button className="sf-btn-primary" onClick={loadDashboard}>
+                Try Again
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* DASHBOARD VIEW */}
+              {activeTab === "dashboard" && (
+                <>
+                  <section className="sf-hero">
+                    <div>
+                      <div className="sf-hero-tag">
+                        <Sparkles size={12} /> AI SUPPORT OPERATIONS
+                      </div>
+                      <h2>Support overview</h2>
+                      <p>
+                        Monitor conversations, agent handoffs, and escalations in one workspace.
+                      </p>
+                      <Link to="/chat" className="sf-btn-primary">
+                        Run demo scenario →
+                      </Link>
+                    </div>
+                    <div className="sf-hero-graphic">
+                      <Sparkles size={28} />
+                    </div>
+                  </section>
 
-          {!timelineLoading &&
-            !timelineError &&
-            timeline.length === 0 && (
-              <p>No timeline events found.</p>
-            )}
+                  <section className="sf-kpi-grid">
+                    <div className="sf-kpi-card">
+                      <div className="sf-kpi-top">
+                        <span className="sf-kpi-icon"><MessageSquare size={15} /></span>
+                        Total Conversations
+                      </div>
+                      <div className="sf-kpi-value">{conversations.length}</div>
+                      <div className="sf-kpi-sub">Across all support channels</div>
+                    </div>
+                    <div className="sf-kpi-card">
+                      <div className="sf-kpi-top">
+                        <span className="sf-kpi-icon"><Activity size={15} /></span>
+                        Active Conversations
+                      </div>
+                      <div className="sf-kpi-value">{activeCount}</div>
+                      <div className="sf-kpi-sub">Currently in progress</div>
+                    </div>
+                    <div className="sf-kpi-card">
+                      <div className="sf-kpi-top">
+                        <span className="sf-kpi-icon"><CheckCircle2 size={15} /></span>
+                        AI Resolved
+                      </div>
+                      <div className="sf-kpi-value">{aiResolvedCount}</div>
+                      <div className="sf-kpi-sub">Handled by specialist agents</div>
+                    </div>
+                    <div className="sf-kpi-card">
+                      <div className="sf-kpi-top">
+                        <span className="sf-kpi-icon"><Users size={15} /></span>
+                        Human Escalations
+                      </div>
+                      <div className="sf-kpi-value">{escalatedCount}</div>
+                      <div className="sf-kpi-sub">Transferred to human support</div>
+                    </div>
+                  </section>
 
-          {!timelineLoading &&
-            !timelineError &&
-            timeline.length > 0 && (
-
-              <div className="timeline">
-
-                {timeline.map((event) => (
-
-                  <div
-                    key={`${event.event_type}-${event.id}`}
-                    className="timeline-event"
-                  >
-
-                    <div
-                      className={`timeline-dot ${
-                        event.event_type === "handoff"
-                          ? "handoff-dot"
-                          : "message-dot"
-                      }`}
-                    />
-
-                    <div className="timeline-content">
-
-                      {event.event_type === "message" ? (
-
-                        <>
-                          <span className="timeline-type">
-                            {event.data.sender_name ||
-                              event.data.sender_type ||
-                              "Message"}
-                          </span>
-
-                          <p>{event.data.content}</p>
-                        </>
-
-                      ) : (
-
-                        <>
-                          <span className="timeline-type handoff-label">
-                            Agent Handoff
-                          </span>
-
-                          <h4>
-                            {event.data.from_agent} → {event.data.to_agent}
-                          </h4>
-
-                          <p>{event.data.reason}</p>
-
-                          {event.data.summary && (
-
-                            <div className="handoff-summary">
-
-                              <strong>
-                                Handoff Summary
-                              </strong>
-
-                              <p>
-                                {event.data.summary}
-                              </p>
-
-                            </div>
-
-                          )}
-
-                        </>
-
-                      )}
-
-                      <small>
-                        {event.created_at
-                          ? new Date(event.created_at).toLocaleString()
-                          : "Time unavailable"}
-                      </small>
-
+                  <section className="sf-dash-grid">
+                    <div className="sf-card">
+                      <div className="sf-card-header">
+                        <div>
+                          <h3>Conversation activity</h3>
+                          <p>Conversation volume and AI resolutions</p>
+                        </div>
+                        <span className="sf-select">Last 7 days</span>
+                      </div>
+                      <svg viewBox="0 0 600 170" width="100%" height="170">
+                        <polyline
+                          fill="none"
+                          stroke="#7c5cff"
+                          strokeWidth="2.5"
+                          points="20,120 110,95 200,110 290,60 380,85 470,40 570,65"
+                        />
+                        <polyline
+                          fill="none"
+                          stroke="#10b981"
+                          strokeWidth="2.5"
+                          points="20,140 110,125 200,132 290,100 380,115 470,82 570,105"
+                        />
+                      </svg>
                     </div>
 
+                    <div className="sf-card">
+                      <div className="sf-card-header">
+                        <div>
+                          <h3>Agent status</h3>
+                          <p>Specialist agents in this workspace</p>
+                        </div>
+                      </div>
+                      <div className="sf-agent-list">
+                        <div className="sf-agent-row">
+                          <div className="sf-agent-info">
+                            <span className="sf-kpi-icon"><Ticket size={14} /></span>
+                            <div>
+                              <div className="sf-agent-name">Billing Agent</div>
+                              <div className="sf-agent-desc">Invoices & payments</div>
+                            </div>
+                          </div>
+                          <span className="sf-pill resolved"><span className="sf-dot" /> Online</span>
+                        </div>
+                        <div className="sf-agent-row">
+                          <div className="sf-agent-info">
+                            <span className="sf-kpi-icon"><Activity size={14} /></span>
+                            <div>
+                              <div className="sf-agent-name">Technical Agent</div>
+                              <div className="sf-agent-desc">Hosting & diagnostics</div>
+                            </div>
+                          </div>
+                          <span className="sf-pill resolved"><span className="sf-dot" /> Online</span>
+                        </div>
+                        <div className="sf-agent-row">
+                          <div className="sf-agent-info">
+                            <span className="sf-kpi-icon"><Sparkles size={14} /></span>
+                            <div>
+                              <div className="sf-agent-name">Sales Agent</div>
+                              <div className="sf-agent-desc">Plans & upgrades</div>
+                            </div>
+                          </div>
+                          <span className="sf-pill resolved"><span className="sf-dot" /> Online</span>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="sf-card">
+                    <div className="sf-card-header">
+                      <div>
+                        <h3>Recent conversations</h3>
+                        <p>The latest activity across your support agents</p>
+                      </div>
+                      <button
+                        className="sf-btn-ghost"
+                        onClick={() => setActiveTab("conversations")}
+                      >
+                        View all →
+                      </button>
+                    </div>
+                    <div className="sf-table-wrap">
+                      <table className="sf-table">
+                        <thead>
+                          <tr>
+                            <th>Customer</th>
+                            <th>Current agent</th>
+                            <th>Status</th>
+                            <th>Updated</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {conversations.slice(0, 5).map((conv) => {
+                            const badge = getConversationStatusBadge(conv);
+                            return (
+                              <tr
+                                key={conv.conversation_id}
+                                className="clickable"
+                                onClick={() => openConversation(conv.conversation_id)}
+                              >
+                                <td>
+                                  <div className="sf-customer-cell">
+                                    <span className="sf-initials">{getInitials(conv.customer_name)}</span>
+                                    <span>{conv.customer_name}</span>
+                                  </div>
+                                </td>
+                                <td>{AGENT_LABELS[conv.current_agent] || conv.current_agent}</td>
+                                <td>
+                                  <span className={`sf-pill ${badge.cls}`}>
+                                    ● {badge.label}
+                                  </span>
+                                </td>
+                                <td>{formatRelativeTime(conv.created_at)}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                </>
+              )}
+
+              {/* CONVERSATIONS VIEW */}
+              {activeTab === "conversations" && (
+                <>
+                  <div className="sf-page-header">
+                    <h1>Conversations</h1>
+                    <p>Review customer chats, specialist assignments, and routing history.</p>
                   </div>
 
-                ))}
+                  <div className="sf-toolbar">
+                    <div className="sf-search">
+                      <Search size={15} color="#64748b" />
+                      <input
+                        type="text"
+                        placeholder="Search conversations..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                      />
+                    </div>
+                    <select
+                      className="sf-select"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                    >
+                      <option value="all">All statuses</option>
+                      <option value="active">Active</option>
+                      <option value="escalated">Escalated</option>
+                      <option value="resolved">AI Resolved</option>
+                    </select>
+                  </div>
 
-              </div>
+                  <div className="sf-table-wrap">
+                    <table className="sf-table">
+                      <thead>
+                        <tr>
+                          <th>Customer</th>
+                          <th>Current agent</th>
+                          <th>Category</th>
+                          <th>Status</th>
+                          <th>Updated</th>
+                          <th></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredConversations.map((conv) => {
+                          const badge = getConversationStatusBadge(conv);
+                          return (
+                            <tr
+                              key={conv.conversation_id}
+                              className="clickable"
+                              onClick={() => openConversation(conv.conversation_id)}
+                            >
+                              <td>
+                                <div className="sf-customer-cell">
+                                  <span className="sf-initials">{getInitials(conv.customer_name)}</span>
+                                  <span>{conv.customer_name}</span>
+                                </div>
+                              </td>
+                              <td>{AGENT_LABELS[conv.current_agent] || conv.current_agent}</td>
+                              <td>{CATEGORY_LABELS[conv.current_agent] || "General"}</td>
+                              <td>
+                                <span className={`sf-pill ${badge.cls}`}>● {badge.label}</span>
+                              </td>
+                              <td>{formatRelativeTime(conv.created_at)}</td>
+                              <td><ChevronRight size={15} color="#64748b" /></td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
 
+              {/* HANDOFFS VIEW */}
+              {activeTab === "handoffs" && (
+                <>
+                  <div className="sf-page-header">
+                    <h1>Handoffs</h1>
+                    <p>See why conversations moved between specialists or to human support.</p>
+                  </div>
+
+                  <div className="sf-handoff-grid">
+                    {handoffs.map((h) => (
+                      <div key={h.id} className="sf-handoff-card">
+                        <div className="sf-handoff-meta">
+                          <span>#SF-{h.conversation_id} · {h.customer_name}</span>
+                          <span>{formatShortDate(h.created_at)}</span>
+                        </div>
+                        <div className="sf-handoff-route">
+                          <span>{AGENT_LABELS[h.from_agent] || h.from_agent}</span>
+                          <span>→</span>
+                          <span>{AGENT_LABELS[h.to_agent] || h.to_agent}</span>
+                        </div>
+                        <div className="sf-handoff-box">
+                          <strong>Reason</strong>
+                          {h.reason}
+                        </div>
+                        <div className="sf-handoff-box">
+                          <strong>Context summary</strong>
+                          {h.summary}
+                        </div>
+                        <button
+                          className="sf-btn-ghost"
+                          onClick={() => openConversation(h.conversation_id)}
+                        >
+                          View conversation →
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* TICKETS VIEW */}
+              {activeTab === "tickets" && (
+                <>
+                  <div className="sf-page-header">
+                    <h1>Tickets</h1>
+                    <p>Track escalated issues and update their status in the demo queue.</p>
+                  </div>
+
+                  <div className="sf-table-wrap">
+                    <table className="sf-table">
+                      <thead>
+                        <tr>
+                          <th>Ticket / Customer</th>
+                          <th>Issue summary</th>
+                          <th>Priority</th>
+                          <th>Assigned team</th>
+                          <th>Ticket status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {tickets.map((t) => (
+                          <tr key={t.id}>
+                            <td>
+                              <div style={{ fontWeight: 600, color: "#a78bfa" }}>
+                                {t.ticket_number} · {t.customer_name || `Conv #${t.conversation_id}`}
+                              </div>
+                              <div style={{ fontSize: 12, color: "#64748b" }}>
+                                {t.customer_email || ""}
+                              </div>
+                            </td>
+                            <td style={{ maxWidth: 380 }}>{t.summary}</td>
+                            <td>
+                              <span className={`sf-priority-${t.priority}`}>
+                                {t.priority.charAt(0).toUpperCase() + t.priority.slice(1)}
+                              </span>
+                            </td>
+                            <td>
+                              <select
+                                className="sf-select"
+                                value={t.assigned_team}
+                                disabled={updatingTicketId === t.id}
+                                onChange={(e) => handleTicketAssign(t.id, e.target.value)}
+                              >
+                                <option value="human_support">human_support</option>
+                                <option value="billing_team">billing_team</option>
+                                <option value="tech_ops">tech_ops</option>
+                                <option value="sales_team">sales_team</option>
+                              </select>
+                            </td>
+                            <td>
+                              <select
+                                className="sf-select"
+                                value={t.status}
+                                disabled={updatingTicketId === t.id}
+                                onChange={(e) => handleTicketStatusChange(t.id, e.target.value)}
+                              >
+                                <option value="open">Open</option>
+                                <option value="resolved">Resolved</option>
+                              </select>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </>
+          )}
+        </main>
+      </div>
+
+      {/* Conversation Timeline Drawer */}
+      {selectedConversation && (
+        <div
+          className="sf-drawer-backdrop"
+          onClick={() => setSelectedConversation(null)}
+        >
+          <div className="sf-drawer" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3>Conversation #{selectedConversation}</h3>
+              <button
+                className="sf-btn-ghost"
+                onClick={() => setSelectedConversation(null)}
+              >
+                <X size={15} /> Close
+              </button>
+            </div>
+            {timelineLoading ? (
+              <p>Loading timeline...</p>
+            ) : timeline.length === 0 ? (
+              <p>No timeline events yet.</p>
+            ) : (
+              timeline.map((ev) => (
+                <div key={`${ev.event_type}-${ev.id}`} className="sf-timeline-item">
+                  {ev.event_type === "message" ? (
+                    <>
+                      <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 4 }}>
+                        <strong>{ev.data.sender_name || ev.data.sender_type}</strong> · {formatShortDate(ev.created_at)}
+                      </div>
+                      <div>{ev.data.content}</div>
+                    </>
+                  ) : (
+                    <>
+                      <div style={{ fontSize: 12, color: "#a78bfa", marginBottom: 4 }}>
+                        <strong>Handoff: {ev.data.from_agent} → {ev.data.to_agent}</strong>
+                      </div>
+                      <div style={{ fontSize: 12.5, color: "#cbd5e1" }}>{ev.data.reason}</div>
+                    </>
+                  )}
+                </div>
+              ))
             )}
-
-        </section>
-
+          </div>
+        </div>
       )}
-
-      {/* =====================================
-          HUMAN SUPPORT TICKETS
-      ====================================== */}
-
-      <section className="dashboard-section">
-
-        <div className="ticket-header">
-
-          <div>
-            <h2>Human Support Tickets</h2>
-
-            <p>
-              Manage and inspect customer escalations.
-            </p>
-          </div>
-
-          <div className="ticket-filters">
-            <select
-              value={ticketFilter}
-              onChange={(event) => setTicketFilter(event.target.value)}
-            >
-              <option value="all">All Statuses</option>
-              <option value="open">Open</option>
-              <option value="resolved">Resolved</option>
-            </select>
-
-            <select
-              value={priorityFilter}
-              onChange={(event) => setPriorityFilter(event.target.value)}
-            >
-              <option value="all">All Priorities</option>
-              <option value="normal">Normal</option>
-              <option value="high">High</option>
-              <option value="urgent">Urgent</option>
-            </select>
-
-            <select
-              value={teamFilter}
-              onChange={(event) => setTeamFilter(event.target.value)}
-            >
-              <option value="all">All Teams</option>
-              <option value="human_support">human_support</option>
-              <option value="billing_team">billing_team</option>
-              <option value="tech_ops">tech_ops</option>
-              <option value="sales_team">sales_team</option>
-            </select>
-          </div>
-
-        </div>
-
-        {/* Ticket statistics */}
-
-        <div className="ticket-summary">
-
-          <span>
-            All: {tickets.length}
-          </span>
-
-          <span>
-            Open: {openTickets}
-          </span>
-
-          <span>
-            Resolved: {resolvedTickets}
-          </span>
-
-        </div>
-
-        {/* Ticket table */}
-
-        {filteredTickets.length === 0 ? (
-
-          <p>No tickets found for this filter.</p>
-
-        ) : (
-
-          <div className="table-container">
-
-            <table>
-
-              <thead>
-                <tr>
-                  <th>Ticket</th>
-                  <th>Conversation</th>
-                  <th>Assigned Team</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                  <th>Details</th>
-                </tr>
-              </thead>
-
-              <tbody>
-
-                {filteredTickets.map((ticket) => (
-
-                  <tr key={ticket.id}>
-
-                    <td>
-                      {ticket.ticket_number}
-                    </td>
-
-                    <td>
-
-                      <button
-                        className="conversation-link"
-                        onClick={() =>
-                          openConversation(ticket.conversation_id)
-                        }
-                      >
-                        #{ticket.conversation_id}
-                      </button>
-
-                    </td>
-
-                    <td>
-                      {ticket.assigned_team}
-                    </td>
-
-                    <td>
-                      <span className={`priority ${ticket.priority}`}>
-                        {ticket.priority}
-                      </span>
-                    </td>
-
-                    <td>
-                      <span className={`status ${ticket.status}`}>
-                        {ticket.status}
-                      </span>
-                    </td>
-
-                    <td>
-
-                      <button
-                        className="details-button"
-                        onClick={() => setSelectedTicket(ticket)}
-                      >
-                        View
-                      </button>{" "}
-                      <button
-                        className="details-button"
-                        disabled={updatingTicketId === ticket.id}
-                        onClick={() =>
-                          handleTicketStatusChange(
-                            ticket.id,
-                            ticket.status === "open" ? "resolved" : "open"
-                          )
-                        }
-                      >
-                        {updatingTicketId === ticket.id
-                          ? "Updating..."
-                          : ticket.status === "open"
-                          ? "Resolve"
-                          : "Reopen"}
-                      </button>
-
-                    </td>
-
-                  </tr>
-
-                ))}
-
-              </tbody>
-
-            </table>
-
-          </div>
-
-        )}
-
-        {/* Selected ticket details */}
-
-        {selectedTicket && (
-
-          <div className="ticket-detail">
-
-            <div className="ticket-detail-header">
-
-              <div>
-                <h3>Ticket Details</h3>
-                <p>{selectedTicket.ticket_number}</p>
-              </div>
-
-              <button
-                onClick={() => setSelectedTicket(null)}
-              >
-                Close
-              </button>
-
-            </div>
-
-            <div className="ticket-detail-info">
-
-              <p>
-                <strong>Ticket ID:</strong>{" "}
-                {selectedTicket.ticket_number}
-              </p>
-
-              <p>
-                <strong>Conversation:</strong>{" "}
-                #{selectedTicket.conversation_id}
-              </p>
-
-              <p>
-                <strong>Assigned Team:</strong>{" "}
-                <select
-                  value={selectedTicket.assigned_team}
-                  disabled={updatingTicketId === selectedTicket.id}
-                  onChange={(event) =>
-                    handleTicketAssign(selectedTicket.id, event.target.value)
-                  }
-                >
-                  <option value="human_support">human_support</option>
-                  <option value="billing_team">billing_team</option>
-                  <option value="tech_ops">tech_ops</option>
-                  <option value="sales_team">sales_team</option>
-                </select>
-              </p>
-
-              <p>
-                <strong>Priority:</strong>{" "}
-                {selectedTicket.priority}
-              </p>
-
-              <p>
-                <strong>Status:</strong>{" "}
-                {selectedTicket.status}
-              </p>
-
-            </div>
-
-            <div className="ticket-summary-text">
-
-              <strong>Escalation Summary</strong>
-
-              <p>
-                {selectedTicket.summary ||
-                  "No escalation summary available."}
-              </p>
-
-            </div>
-
-            {ticketActionMessage && (
-              <p className="status-feedback">{ticketActionMessage}</p>
-            )}
-            {ticketActionError && (
-              <p className="error-feedback">{ticketActionError}</p>
-            )}
-
-            <div className="ticket-detail-actions">
-              <button
-                className="details-button"
-                disabled={updatingTicketId === selectedTicket.id}
-                onClick={() =>
-                  handleTicketStatusChange(
-                    selectedTicket.id,
-                    selectedTicket.status === "open" ? "resolved" : "open"
-                  )
-                }
-              >
-                {updatingTicketId === selectedTicket.id
-                  ? "Updating..."
-                  : selectedTicket.status === "open"
-                  ? "Resolve Ticket"
-                  : "Reopen Ticket"}
-              </button>
-
-              <button
-                className="conversation-link"
-                onClick={() => {
-                  openConversation(selectedTicket.conversation_id);
-                  setSelectedTicket(null);
-                }}
-              >
-                View Conversation Timeline →
-              </button>
-            </div>
-
-          </div>
-
-        )}
-
-      </section>
-
     </div>
   );
 }
-
-export default AgentConsole;
