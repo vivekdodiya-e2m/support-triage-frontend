@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import CustomerChat from "./CustomerChat";
+import FormattedText from "../components/FormattedText";
 import {
   getConversations,
   getTickets,
@@ -485,24 +486,6 @@ export default function AgentConsole() {
               {/* DASHBOARD VIEW */}
               {activeTab === "dashboard" && (
                 <>
-                  <section className="sf-hero">
-                    <div>
-                      <div className="sf-hero-tag">
-                        <Sparkles size={12} /> AI SUPPORT OPERATIONS
-                      </div>
-                      <h2>Support overview</h2>
-                      <p>
-                        Monitor conversations, agent handoffs, and escalations in one workspace.
-                      </p>
-                      <Link to="/chat" className="sf-btn-primary">
-                        Run demo scenario →
-                      </Link>
-                    </div>
-                    <div className="sf-hero-graphic">
-                      <Sparkles size={28} />
-                    </div>
-                  </section>
-
                   <section className="sf-kpi-grid">
                     <div className="sf-kpi-card">
                       <div className="sf-kpi-top">
@@ -975,10 +958,10 @@ export default function AgentConsole() {
                 <div key={`${ev.event_type}-${ev.id}`} className="sf-timeline-item">
                   {ev.event_type === "message" ? (
                     <>
-                      <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 4 }}>
+                      <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 6 }}>
                         <strong>{ev.data.sender_name || ev.data.sender_type}</strong> · {formatShortDate(ev.created_at)}
                       </div>
-                      <div>{ev.data.content}</div>
+                      <FormattedText text={ev.data.content} />
                     </>
                   ) : (
                     <>

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Send, Bot, User, LoaderCircle, ArrowLeft } from "lucide-react";
+import FormattedText from "../components/FormattedText";
 
 import {
   createConversation,
@@ -122,7 +123,7 @@ export default function CustomerChat({ embedded = false }) {
                     {message.agent || "Support Assistant"}
                   </div>
                 )}
-                <div>{message.content}</div>
+                <FormattedText text={message.content} />
               </div>
             </div>
           ))}
