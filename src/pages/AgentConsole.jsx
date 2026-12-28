@@ -27,6 +27,7 @@ import {
   getConversationTimeline,
   updateTicketStatus,
   assignTicket,
+  updateTicketPriority,
   login,
   signup,
   logout,
@@ -232,6 +233,20 @@ export default function AgentConsole() {
     try {
       setUpdatingTicketId(ticketId);
       const updated = await assignTicket(ticketId, assignedTeam);
+      setTickets((prev) =>
+        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
+      );
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setUpdatingTicketId(null);
+    }
+  };
+
+  const handleTicketPriorityChange = async (ticketId, priority) => {
+    try {
+      setUpdatingTicketId(ticketId);
+      const updated = await updateTicketPriority(ticketId, priority);
       setTickets((prev) =>
         prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
       );
@@ -833,9 +848,17 @@ export default function AgentConsole() {
                               {getTicketPreview(t.summary)}
                             </td>
                             <td>
-                              <span className={`sf-priority-${t.priority}`}>
-                                {t.priority.charAt(0).toUpperCase() + t.priority.slice(1)}
-                              </span>
+                              <select
+                                className={`sf-select sf-priority-${t.priority}`}
+                                value={t.priority}
+                                disabled={updatingTicketId === t.id}
+                                onChange={(e) => handleTicketPriorityChange(t.id, e.target.value)}
+                              >
+                                <option value="low">Low</option>
+                                <option value="normal">Normal</option>
+                                <option value="high">High</option>
+                                <option value="urgent">Urgent</option>
+                              </select>
                             </td>
                             <td>
                               <select

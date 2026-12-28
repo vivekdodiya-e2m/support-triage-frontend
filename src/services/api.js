@@ -102,6 +102,13 @@ export const assignTicket = async (ticketId, assignedTeam) => {
   return response.data;
 };
 
+export const updateTicketPriority = async (ticketId, priority) => {
+  const response = await api.patch(`/api/tickets/${ticketId}/priority`, {
+    priority,
+  });
+  return response.data;
+};
+
 
 export const getConversationTimeline = async (conversationId) => {
   const response = await api.get(
