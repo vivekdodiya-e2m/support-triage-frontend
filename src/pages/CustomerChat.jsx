@@ -1,6 +1,7 @@
 
 import { useState } from "react";
-import { Send, Bot, User, LoaderCircle } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Send, Bot, User, LoaderCircle, ArrowLeft } from "lucide-react";
 
 import {
   createConversation,
@@ -81,62 +82,64 @@ export default function CustomerChat() {
   };
 
   return (
-    <div className="chat-page">
-      <header className="chat-header">
-        <div>
-          <h1>Customer Support</h1>
-          <p>Our AI support team is ready to help.</p>
-        </div>
+    <div className="sf-chat-page">
+      <div className="sf-chat-container">
+        <header className="sf-chat-header">
+          <div>
+            <h1>Customer Support</h1>
+            <p>Our AI support team is ready to help.</p>
+          </div>
 
-        <span className="online-status">
-          <span className="status-dot" />
-          Support available
-        </span>
-      </header>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span className="sf-mode-badge">
+              <span className="sf-dot" /> Support available
+            </span>
+            <Link to="/console" className="sf-chat-link">
+              <ArrowLeft size={14} /> Console
+            </Link>
+          </div>
+        </header>
 
-      <section className="chat-window">
-        <div className="chat-messages">
+        <div className="sf-chat-messages">
           {messages.map((message, index) => (
-            <div
-              key={index}
-              className={`message-row ${message.sender}`}
-            >
-              <div className="message-avatar">
+            <div key={index} className={`sf-msg-row ${message.sender}`}>
+              <div className="sf-msg-avatar">
                 {message.sender === "customer" ? (
-                  <User size={18} />
+                  <User size={16} />
                 ) : (
-                  <Bot size={18} />
+                  <Bot size={16} />
                 )}
               </div>
 
-              <div className="message-content">
+              <div className="sf-msg-bubble">
                 {message.sender === "agent" && (
-                  <div className="agent-label">
+                  <div className="sf-msg-agent-tag">
                     {message.agent || "Support Assistant"}
                   </div>
                 )}
-
-                <div className="message-bubble">
-                  {message.content}
-                </div>
+                <div>{message.content}</div>
               </div>
             </div>
           ))}
 
           {loading && (
-            <div className="typing-indicator">
-              <LoaderCircle size={17} className="spin" />
-              Support agent is thinking...
+            <div className="sf-msg-row agent">
+              <div className="sf-msg-avatar">
+                <LoaderCircle size={16} />
+              </div>
+              <div className="sf-msg-bubble" style={{ color: "#94a3b8" }}>
+                Support agent is thinking...
+              </div>
             </div>
           )}
 
           {error && (
-            <div className="error-message">{error}</div>
+            <div style={{ color: "#ef4444", fontSize: 13 }}>{error}</div>
           )}
         </div>
 
         <form
-          className="chat-input-area"
+          className="sf-chat-input-bar"
           onSubmit={(event) => {
             event.preventDefault();
             handleSend();
@@ -151,19 +154,14 @@ export default function CustomerChat() {
 
           <button
             type="submit"
+            className="sf-btn-primary"
             disabled={loading || !input.trim()}
           >
-            <Send size={18} />
+            <Send size={15} />
             Send
           </button>
         </form>
-
-        {conversationId && (
-          <p className="conversation-reference">
-            Conversation #{conversationId}
-          </p>
-        )}
-      </section>
+      </div>
     </div>
   );
 }
