@@ -1074,7 +1074,14 @@ export default function AgentConsole() {
               <p>No timeline events yet.</p>
             ) : (
               timeline.map((ev) => (
-                <div key={`${ev.event_type}-${ev.id}`} className="sf-timeline-item">
+                <div
+                  key={`${ev.event_type}-${ev.id}`}
+                  className={
+                    ev.event_type === "handoff"
+                      ? `sf-timeline-handoff ${ev.data.to_agent === "human" ? "human" : ""}`
+                      : "sf-timeline-item"
+                  }
+                >
                   {ev.event_type === "message" ? (
                     <>
                       <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 6 }}>
@@ -1084,8 +1091,16 @@ export default function AgentConsole() {
                     </>
                   ) : (
                     <>
-                      <div style={{ fontSize: 12, color: "#a78bfa", marginBottom: 4 }}>
-                        <strong>Handoff: {ev.data.from_agent} → {ev.data.to_agent}</strong>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                        <span
+                          className={`sf-pill ${ev.data.to_agent === "human" ? "escalated" : "active"}`}
+                          style={{ fontSize: 11, padding: "2px 8px" }}
+                        >
+                          <ArrowLeftRight size={11} /> HANDOFF
+                        </span>
+                        <strong style={{ fontSize: 13, color: "#f8fafc" }}>
+                          {ev.data.from_agent} → {ev.data.to_agent}
+                        </strong>
                       </div>
                       <div style={{ fontSize: 12.5, color: "#cbd5e1" }}>{ev.data.reason}</div>
                     </>
