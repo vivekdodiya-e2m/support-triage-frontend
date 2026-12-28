@@ -11,17 +11,27 @@ import {
 } from "../services/api";
 
 export default function CustomerChat({ embedded = false }) {
-  const [conversationId, setConversationId] = useState(null);
+  const [conversationId, setConversationId] = useState(() => {
+    const saved = localStorage.getItem("supportflow_chat_id");
+    return saved ? Number(saved) : null;
+  });
   const [customerId] = useState(1);
 
-  const [messages, setMessages] = useState([
-    {
-      sender: "agent",
-      content:
-        "Hello! Welcome to SupportFlow. How can we help you today?",
-      agent: "assistant",
-    },
-  ]);
+  const [messages, setMessages] = useState(() => {
+    try {
+      const saved = localStorage.getItem("supportflow_chat_messages");
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // ignore
+    }
+    return [
+      {
+        sender: "agent",
+        content: "Hello! Welcome to SupportFlow. How can we help you today?",
+        agent: "assistant",
+      },
+    ];
+  });
 
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -134,7 +144,7 @@ export default function CustomerChat({ embedded = false }) {
                 <LoaderCircle size={16} />
               </div>
               <div className="sf-msg-bubble" style={{ color: "#94a3b8" }}>
-                Support agent is thinking...
+                Server is busy, processing your request...
               </div>
             </div>
           )}

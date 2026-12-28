@@ -79,6 +79,12 @@ function formatShortDate(iso) {
   });
 }
 
+function getTicketPreview(summary = "") {
+  const reasonMatch = summary.match(/Reason:\s*(.+)/);
+  const text = reasonMatch ? reasonMatch[1] : summary;
+  return text.length > 100 ? `${text.slice(0, 100)}...` : text;
+}
+
 function getConversationStatusBadge(conv) {
   if (conv.current_agent === "human") {
     return { label: "Escalated", cls: "escalated" };
@@ -101,6 +107,7 @@ export default function AgentConsole() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const [selectedConversation, setSelectedConversation] = useState(null);
+  const [selectedTicket, setSelectedTicket] = useState(null);
   const [timeline, setTimeline] = useState([]);
   const [timelineLoading, setTimelineLoading] = useState(false);
 
@@ -415,6 +422,30 @@ export default function AgentConsole() {
             <Bot size={16} /> Chatbot
           </button>
         </nav>
+
+        {conversations.length > 0 && (
+          <div style={{ marginTop: 14, borderTop: "1px solid var(--border-subtle)", paddingTop: 12 }}>
+            <div className="sf-nav-label">RECENT CHATS</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 160, overflowY: "auto" }}>
+              {conversations.slice(0, 6).map((c) => (
+                <button
+                  key={c.conversation_id}
+                  className="sf-nav-item"
+                  style={{ padding: "6px 10px", fontSize: 12.5 }}
+                  onClick={() => {
+                    setActiveTab("chatbot");
+                    openConversation(c.conversation_id);
+                  }}
+                >
+                  <MessageSquare size={13} />
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    #{c.conversation_id} · {c.customer_name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="sf-sidebar-footer">
           <div className="sf-demo-pill">
@@ -773,6 +804,7 @@ export default function AgentConsole() {
                           <th>Priority</th>
                           <th>Assigned team</th>
                           <th>Ticket status</th>
+                          <th></th>
                         </tr>
                       </thead>
                       <tbody>
@@ -786,7 +818,9 @@ export default function AgentConsole() {
                                 {t.customer_email || ""}
                               </div>
                             </td>
-                            <td style={{ maxWidth: 380 }}>{t.summary}</td>
+                            <td style={{ maxWidth: 340, color: "var(--text-secondary)" }}>
+                              {getTicketPreview(t.summary)}
+                            </td>
                             <td>
                               <span className={`sf-priority-${t.priority}`}>
                                 {t.priority.charAt(0).toUpperCase() + t.priority.slice(1)}
@@ -815,6 +849,15 @@ export default function AgentConsole() {
                                 <option value="open">Open</option>
                                 <option value="resolved">Resolved</option>
                               </select>
+                            </td>
+                            <td>
+                              <button
+                                className="sf-btn-ghost"
+                                style={{ padding: "6px 10px", fontSize: 12 }}
+                                onClick={() => setSelectedTicket(t)}
+                              >
+                                View
+                              </button>
                             </td>
                           </tr>
                         ))}
@@ -929,6 +972,41 @@ export default function AgentConsole() {
                   : "Create Account"}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Ticket Detail Drawer */}
+      {selectedTicket && (
+        <div
+          className="sf-drawer-backdrop"
+          onClick={() => setSelectedTicket(null)}
+        >
+          <div className="sf-drawer" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3>{selectedTicket.ticket_number}</h3>
+              <button
+                className="sf-btn-ghost"
+                onClick={() => setSelectedTicket(null)}
+              >
+                <X size={15} /> Close
+              </button>
+            </div>
+            <div className="sf-timeline-item">
+              <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 8 }}>
+                <strong>{selectedTicket.customer_name}</strong> · {selectedTicket.customer_email}
+              </div>
+              <FormattedText text={selectedTicket.summary} />
+            </div>
+            <button
+              className="sf-btn-primary"
+              onClick={() => {
+                openConversation(selectedTicket.conversation_id);
+                setSelectedTicket(null);
+              }}
+            >
+              View Conversation Timeline →
+            </button>
           </div>
         </div>
       )}
