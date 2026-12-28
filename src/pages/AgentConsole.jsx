@@ -145,17 +145,20 @@ export default function AgentConsole() {
   const handleLogout = () => {
     logout();
     setCurrentUser(null);
-    setAuthModalOpen(true);
+    setConversations([]);
+    setTickets([]);
+    setHandoffs([]);
   };
 
   const loadDashboard = async () => {
+    if (!localStorage.getItem("supportflow_token")) {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError("");
-
-      if (!localStorage.getItem("supportflow_token")) {
-        await login("admin@supportflow.test", "demo-admin", "admin");
-      }
 
       const [convData, ticketData, handoffData] = await Promise.all([
         getConversations(),
@@ -249,6 +252,113 @@ export default function AgentConsole() {
 
   const tabTitle =
     activeTab.charAt(0).toUpperCase() + activeTab.slice(1);
+
+  if (!currentUser) {
+    return (
+      <div
+        className="sf-chat-page"
+        style={{ justifyContent: "center" }}
+      >
+        <div className="sf-card" style={{ width: 420, maxWidth: "92vw" }}>
+          <div className="sf-brand" style={{ padding: "0 0 16px" }}>
+            <div className="sf-brand-icon">
+              <Sparkles size={16} />
+            </div>
+            <span>
+              SupportFlow <span className="sf-brand-ai">AI</span>
+            </span>
+          </div>
+
+          <p style={{ fontSize: 13.5, color: "#94a3b8", marginBottom: 16 }}>
+            Sign in or create an account to access the SupportFlow workspace.
+          </p>
+
+          <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+            <button
+              className={authMode === "login" ? "sf-btn-primary" : "sf-btn-ghost"}
+              onClick={() => {
+                setAuthMode("login");
+                setAuthError("");
+              }}
+            >
+              Log In
+            </button>
+            <button
+              className={authMode === "signup" ? "sf-btn-primary" : "sf-btn-ghost"}
+              onClick={() => {
+                setAuthMode("signup");
+                setAuthError("");
+              }}
+            >
+              Sign Up
+            </button>
+          </div>
+
+          <form onSubmit={handleAuthSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {authMode === "signup" && (
+              <>
+                <input
+                  className="sf-select"
+                  placeholder="Full name"
+                  value={authName}
+                  onChange={(e) => setAuthName(e.target.value)}
+                  required
+                />
+                <input
+                  className="sf-select"
+                  placeholder="Company (optional)"
+                  value={authCompany}
+                  onChange={(e) => setAuthCompany(e.target.value)}
+                />
+              </>
+            )}
+            <input
+              className="sf-select"
+              type="email"
+              placeholder="Email address"
+              value={authEmail}
+              onChange={(e) => setAuthEmail(e.target.value)}
+              required
+            />
+            <input
+              className="sf-select"
+              type="password"
+              placeholder="Password"
+              value={authPassword}
+              onChange={(e) => setAuthPassword(e.target.value)}
+              required
+            />
+            {authMode === "login" && (
+              <select
+                className="sf-select"
+                value={authRole}
+                onChange={(e) => setAuthRole(e.target.value)}
+              >
+                <option value="customer">Customer</option>
+                <option value="agent">Agent</option>
+                <option value="admin">Admin</option>
+              </select>
+            )}
+            {authError && (
+              <div style={{ color: "#ef4444", fontSize: 13 }}>{authError}</div>
+            )}
+            <button
+              type="submit"
+              className="sf-btn-primary"
+              style={{ justifyContent: "center" }}
+              disabled={authLoading}
+            >
+              {authLoading
+                ? "Please wait..."
+                : authMode === "login"
+                ? "Log In"
+                : "Create Account"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="sf-shell">

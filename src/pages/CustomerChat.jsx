@@ -45,7 +45,9 @@ export default function CustomerChat({ embedded = false }) {
       let activeConversationId = conversationId;
 
       if (!localStorage.getItem("supportflow_token")) {
-        await login("admin@supportflow.test", "demo-admin", "admin");
+        setError("Please sign in first to start a conversation.");
+        setLoading(false);
+        return;
       }
 
       if (!activeConversationId) {
