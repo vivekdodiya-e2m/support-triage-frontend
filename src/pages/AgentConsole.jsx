@@ -13,8 +13,12 @@ import {
   Users,
   ChevronRight,
   X,
+  Bot,
+  LogOut,
+  LogIn,
 } from "lucide-react";
 
+import CustomerChat from "./CustomerChat";
 import {
   getConversations,
   getTickets,
@@ -23,6 +27,9 @@ import {
   updateTicketStatus,
   assignTicket,
   login,
+  signup,
+  logout,
+  getStoredUser,
 } from "../services/api";
 
 const AGENT_LABELS = {
@@ -97,6 +104,49 @@ export default function AgentConsole() {
   const [timelineLoading, setTimelineLoading] = useState(false);
 
   const [updatingTicketId, setUpdatingTicketId] = useState(null);
+
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser());
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authRole, setAuthRole] = useState("agent");
+  const [authName, setAuthName] = useState("");
+  const [authCompany, setAuthCompany] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const handleAuthSubmit = async (e) => {
+    e.preventDefault();
+    setAuthError("");
+    setAuthLoading(true);
+    try {
+      const userData =
+        authMode === "login"
+          ? await login(authEmail, authPassword, authRole)
+          : await signup({
+              name: authName,
+              email: authEmail,
+              company: authCompany,
+              password: authPassword,
+            });
+      setCurrentUser(userData);
+      setAuthModalOpen(false);
+      await loadDashboard();
+    } catch (err) {
+      setAuthError(
+        err?.response?.data?.detail || "Authentication failed. Please try again."
+      );
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    setCurrentUser(null);
+    setAuthModalOpen(true);
+  };
 
   const loadDashboard = async () => {
     try {
@@ -247,19 +297,47 @@ export default function AgentConsole() {
           >
             <Ticket size={16} /> Tickets
           </button>
+          <button
+            className={`sf-nav-item ${activeTab === "chatbot" ? "active" : ""}`}
+            onClick={() => setActiveTab("chatbot")}
+          >
+            <Bot size={16} /> Chatbot
+          </button>
         </nav>
 
         <div className="sf-sidebar-footer">
           <div className="sf-demo-pill">
             <span className="sf-dot" /> Demo workspace
           </div>
-          <div className="sf-user-card">
-            <div className="sf-user-avatar">AM</div>
-            <div>
-              <div className="sf-user-name">Alex Morgan</div>
-              <div className="sf-user-role">Support Admin</div>
+          {currentUser ? (
+            <div className="sf-user-card" style={{ justifyContent: "space-between" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <div className="sf-user-avatar">{getInitials(currentUser.name || "AM")}</div>
+                <div>
+                  <div className="sf-user-name">{currentUser.name || "User"}</div>
+                  <div className="sf-user-role" style={{ textTransform: "capitalize" }}>
+                    {currentUser.role || "agent"}
+                  </div>
+                </div>
+              </div>
+              <button
+                className="sf-btn-ghost"
+                style={{ padding: "6px 8px" }}
+                title="Log out"
+                onClick={handleLogout}
+              >
+                <LogOut size={14} />
+              </button>
             </div>
-          </div>
+          ) : (
+            <button
+              className="sf-btn-primary"
+              style={{ width: "100%", justifyContent: "center" }}
+              onClick={() => setAuthModalOpen(true)}
+            >
+              <LogIn size={14} /> Log In / Sign Up
+            </button>
+          )}
         </div>
       </aside>
 
@@ -652,10 +730,115 @@ export default function AgentConsole() {
                   </div>
                 </>
               )}
+              {/* CHATBOT VIEW */}
+              {activeTab === "chatbot" && <CustomerChat embedded />}
             </>
           )}
         </main>
       </div>
+
+      {/* Auth Modal (Login / Sign Up) */}
+      {authModalOpen && (
+        <div
+          className="sf-drawer-backdrop"
+          style={{ justifyContent: "center", alignItems: "center" }}
+          onClick={() => setAuthModalOpen(false)}
+        >
+          <div
+            className="sf-card"
+            style={{ width: 420, maxWidth: "92vw" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  className={authMode === "login" ? "sf-btn-primary" : "sf-btn-ghost"}
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthError("");
+                  }}
+                >
+                  Log In
+                </button>
+                <button
+                  className={authMode === "signup" ? "sf-btn-primary" : "sf-btn-ghost"}
+                  onClick={() => {
+                    setAuthMode("signup");
+                    setAuthError("");
+                  }}
+                >
+                  Sign Up
+                </button>
+              </div>
+              <button className="sf-btn-ghost" onClick={() => setAuthModalOpen(false)}>
+                <X size={15} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAuthSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {authMode === "signup" && (
+                <>
+                  <input
+                    className="sf-select"
+                    placeholder="Full name"
+                    value={authName}
+                    onChange={(e) => setAuthName(e.target.value)}
+                    required
+                  />
+                  <input
+                    className="sf-select"
+                    placeholder="Company (optional)"
+                    value={authCompany}
+                    onChange={(e) => setAuthCompany(e.target.value)}
+                  />
+                </>
+              )}
+              <input
+                className="sf-select"
+                type="email"
+                placeholder="Email address"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                required
+              />
+              <input
+                className="sf-select"
+                type="password"
+                placeholder="Password"
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                required
+              />
+              {authMode === "login" && (
+                <select
+                  className="sf-select"
+                  value={authRole}
+                  onChange={(e) => setAuthRole(e.target.value)}
+                >
+                  <option value="customer">Customer</option>
+                  <option value="agent">Agent</option>
+                  <option value="admin">Admin</option>
+                </select>
+              )}
+              {authError && (
+                <div style={{ color: "#ef4444", fontSize: 13 }}>{authError}</div>
+              )}
+              <button
+                type="submit"
+                className="sf-btn-primary"
+                style={{ justifyContent: "center" }}
+                disabled={authLoading}
+              >
+                {authLoading
+                  ? "Please wait..."
+                  : authMode === "login"
+                  ? "Log In"
+                  : "Create Account"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Conversation Timeline Drawer */}
       {selectedConversation && (

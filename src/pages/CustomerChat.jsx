@@ -9,7 +9,7 @@ import {
   login,
 } from "../services/api";
 
-export default function CustomerChat() {
+export default function CustomerChat({ embedded = false }) {
   const [conversationId, setConversationId] = useState(null);
   const [customerId] = useState(1);
 
@@ -82,8 +82,11 @@ export default function CustomerChat() {
   };
 
   return (
-    <div className="sf-chat-page">
-      <div className="sf-chat-container">
+    <div className={embedded ? "" : "sf-chat-page"}>
+      <div
+        className="sf-chat-container"
+        style={embedded ? { height: "calc(100vh - 130px)", maxWidth: "100%" } : undefined}
+      >
         <header className="sf-chat-header">
           <div>
             <h1>Customer Support</h1>

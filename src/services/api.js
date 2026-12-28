@@ -24,8 +24,38 @@ export const login = async (email, password, role = "agent") => {
   });
   if (response.data?.access_token) {
     localStorage.setItem("supportflow_token", response.data.access_token);
+    localStorage.setItem("supportflow_user", JSON.stringify(response.data));
   }
   return response.data;
+};
+
+export const signup = async ({ name, email, company, phone, password }) => {
+  const response = await api.post("/api/auth/signup", {
+    name,
+    email,
+    company: company || "Individual",
+    phone: phone || null,
+    password,
+  });
+  if (response.data?.access_token) {
+    localStorage.setItem("supportflow_token", response.data.access_token);
+    localStorage.setItem("supportflow_user", JSON.stringify(response.data));
+  }
+  return response.data;
+};
+
+export const logout = () => {
+  localStorage.removeItem("supportflow_token");
+  localStorage.removeItem("supportflow_user");
+};
+
+export const getStoredUser = () => {
+  try {
+    const raw = localStorage.getItem("supportflow_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 };
 
 export const createConversation = async (customerId) => {
