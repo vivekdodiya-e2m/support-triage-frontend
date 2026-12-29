@@ -120,7 +120,7 @@ export default function AgentConsole() {
   const [authMode, setAuthMode] = useState("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
-  const [authRole, setAuthRole] = useState("agent");
+  const [authRole, setAuthRole] = useState("customer");
   const [authName, setAuthName] = useState("");
   const [authCompany, setAuthCompany] = useState("");
   const [authError, setAuthError] = useState("");
@@ -171,7 +171,9 @@ export default function AgentConsole() {
   };
 
   const loadDashboard = async () => {
-    if (!localStorage.getItem("supportflow_token")) {
+    const token = localStorage.getItem("supportflow_token");
+    const user = getStoredUser();
+    if (!token || user?.role === "customer") {
       setLoading(false);
       return;
     }
@@ -369,7 +371,6 @@ export default function AgentConsole() {
                 onChange={(e) => setAuthRole(e.target.value)}
               >
                 <option value="customer">Customer</option>
-                <option value="agent">Agent</option>
                 <option value="admin">Admin</option>
               </select>
             )}
@@ -391,6 +392,14 @@ export default function AgentConsole() {
           </form>
         </div>
       </div>
+    );
+  }
+
+  if (currentUser.role === "customer") {
+    return (
+      <CustomerChat
+        onLogout={handleLogout}
+      />
     );
   }
 
@@ -474,9 +483,6 @@ export default function AgentConsole() {
         )}
 
         <div className="sf-sidebar-footer">
-          <div className="sf-demo-pill">
-            <span className="sf-dot" /> Demo workspace
-          </div>
           {currentUser ? (
             <div className="sf-user-card" style={{ justifyContent: "space-between" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -519,9 +525,6 @@ export default function AgentConsole() {
           </div>
 
           <div className="sf-topbar-actions">
-            <span className="sf-mode-badge">
-              <span className="sf-dot" /> Demo mode
-            </span>
             <Link to="/chat" className="sf-chat-link">
               <MessageSquare size={14} /> Customer Chat <ExternalLink size={13} />
             </Link>
@@ -828,7 +831,7 @@ export default function AgentConsole() {
                 <>
                   <div className="sf-page-header">
                     <h1>Tickets</h1>
-                    <p>Track escalated issues and update their status in the demo queue.</p>
+                    <p>Track escalated issues and update their status in the support queue.</p>
                   </div>
 
                   <div className="sf-table-wrap">
@@ -1003,7 +1006,6 @@ export default function AgentConsole() {
                   onChange={(e) => setAuthRole(e.target.value)}
                 >
                   <option value="customer">Customer</option>
-                  <option value="agent">Agent</option>
                   <option value="admin">Admin</option>
                 </select>
               )}

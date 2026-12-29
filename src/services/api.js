@@ -16,7 +16,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export const login = async (email, password, role = "agent") => {
+export const login = async (email, password, role = "customer") => {
   const response = await api.post("/api/auth/login", {
     email,
     password,
@@ -127,6 +127,11 @@ export const rateConversation = async (conversationId, rating, feedback = "") =>
     rating,
     feedback: feedback || null,
   });
+  return response.data;
+};
+
+export const closeConversation = async (conversationId) => {
+  const response = await api.post(`/api/conversations/${conversationId}/close`);
   return response.data;
 };
 

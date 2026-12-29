@@ -9,10 +9,13 @@ import {
   Plus,
   RotateCcw,
   Star,
+  LogOut,
+  CheckCircle2,
 } from "lucide-react";
 import FormattedText from "../components/FormattedText";
 
 import {
+  closeConversation,
   createConversation,
   getConversationTimeline,
   getStoredUser,
@@ -45,6 +48,7 @@ export default function CustomerChat({
   selectedChatId = null,
   onConversationCreated = null,
   onNewChat = null,
+  onLogout = null,
 }) {
   const currentUser = getStoredUser();
   const { idKey, msgKey } = getStorageKeys(currentUser);
@@ -77,6 +81,9 @@ export default function CustomerChat({
   const [rating, setRating] = useState(0);
   const [ratingSubmitted, setRatingSubmitted] = useState(false);
   const [ratingSaving, setRatingSaving] = useState(false);
+  const [isClosed, setIsClosed] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const [closingChat, setClosingChat] = useState(false);
 
   const messagesEndRef = useRef(null);
   const lastLoadedChatRef = useRef(null);
@@ -133,6 +140,8 @@ export default function CustomerChat({
             agent: ev.data.sender_name || ev.data.sender_type,
           }));
         setConversationId(selectedChatId);
+        setIsClosed(data.status === "resolved");
+        setConfirmCloseOpen(false);
         setMessages(timelineMsgs.length > 0 ? timelineMsgs : [WELCOME_MESSAGE]);
       } catch (err) {
         if (!active) return;
@@ -162,6 +171,8 @@ export default function CustomerChat({
     setFailedMessage(null);
     setRating(0);
     setRatingSubmitted(false);
+    setIsClosed(false);
+    setConfirmCloseOpen(false);
     localStorage.removeItem(idKey);
     localStorage.removeItem(msgKey);
     onNewChat?.();
@@ -179,6 +190,33 @@ export default function CustomerChat({
       setError("Could not save your rating. Please try again.");
     } finally {
       setRatingSaving(false);
+    }
+  };
+
+  const handleConfirmClose = async () => {
+    if (!conversationId || closingChat) return;
+    setClosingChat(true);
+    setError("");
+    try {
+      await closeConversation(conversationId);
+      setIsClosed(true);
+      setConfirmCloseOpen(false);
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "agent",
+          content:
+            "This conversation has been marked as resolved and closed. Please rate your experience below!",
+          agent: "assistant",
+        },
+      ]);
+      onConversationCreated?.(conversationId);
+    } catch (err) {
+      setError(
+        err.response?.data?.detail || "Could not close the chat. Please try again."
+      );
+    } finally {
+      setClosingChat(false);
     }
   };
 
@@ -329,8 +367,20 @@ export default function CustomerChat({
 
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span className="sf-mode-badge">
-              <span className="sf-dot" /> Support available
+              <span className="sf-dot" /> {isClosed ? "Resolved" : "Support available"}
             </span>
+            {conversationId && !isClosed && (
+              <button
+                type="button"
+                className="sf-chat-link"
+                style={{ cursor: "pointer", borderColor: "rgba(16, 185, 129, 0.4)", color: "#34d399" }}
+                onClick={() => setConfirmCloseOpen(true)}
+                disabled={loading || closingChat}
+                title="Mark issue as resolved and close chat"
+              >
+                <CheckCircle2 size={14} /> Close Chat
+              </button>
+            )}
             <button
               type="button"
               className="sf-chat-link"
@@ -341,10 +391,21 @@ export default function CustomerChat({
             >
               <Plus size={14} /> New Chat
             </button>
-            {!embedded && (
+            {!embedded && currentUser?.role !== "customer" && (
               <Link to="/console" className="sf-chat-link">
                 <ArrowLeft size={14} /> Console
               </Link>
+            )}
+            {onLogout && (
+              <button
+                type="button"
+                className="sf-chat-link"
+                style={{ cursor: "pointer" }}
+                onClick={onLogout}
+                title="Log out"
+              >
+                <LogOut size={14} /> Log Out
+              </button>
             )}
           </div>
         </header>
@@ -413,7 +474,44 @@ export default function CustomerChat({
           <div ref={messagesEndRef} />
         </div>
 
-        {conversationId && messages.length > 1 && (
+        {confirmCloseOpen && (
+          <div
+            style={{
+              padding: "12px 20px",
+              borderTop: "1px solid var(--border-subtle)",
+              background: "rgba(124, 92, 255, 0.08)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+              fontSize: 13,
+            }}
+          >
+            <span>Has your issue been resolved? Close this chat and leave a rating.</span>
+            <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+              <button
+                type="button"
+                className="sf-btn-ghost"
+                style={{ padding: "6px 12px", fontSize: 12.5 }}
+                onClick={() => setConfirmCloseOpen(false)}
+                disabled={closingChat}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="sf-btn-primary"
+                style={{ padding: "6px 12px", fontSize: 12.5 }}
+                onClick={handleConfirmClose}
+                disabled={closingChat}
+              >
+                {closingChat ? "Closing..." : "Yes, Close Chat"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {conversationId && isClosed && (
           <div
             style={{
               padding: "10px 20px",
@@ -467,14 +565,18 @@ export default function CustomerChat({
           <input
             value={input}
             onChange={(event) => setInput(event.target.value)}
-            placeholder="Type your message..."
-            disabled={loading}
+            placeholder={
+              isClosed
+                ? "Chat closed. Click New Chat to start a new conversation."
+                : "Type your message..."
+            }
+            disabled={loading || isClosed}
           />
 
           <button
             type="submit"
             className="sf-btn-primary"
-            disabled={loading || !input.trim()}
+            disabled={loading || isClosed || !input.trim()}
           >
             {loading ? (
               <LoaderCircle size={15} className="sf-spin" />
