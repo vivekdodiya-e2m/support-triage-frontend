@@ -152,12 +152,28 @@ export default function AgentConsole() {
     }
   };
 
-  const refreshConversations = async () => {
+  const refreshWorkspaceData = async () => {
+    const token = localStorage.getItem("supportflow_token");
+    const user = getStoredUser();
+    if (!token || user?.role === "customer") return;
     try {
-      const convData = await getConversations();
+      const [convData, ticketData, handoffData] = await Promise.all([
+        getConversations(),
+        getTickets(),
+        getHandoffs(),
+      ]);
       setConversations(convData.conversations || []);
+      setTickets(ticketData.tickets || []);
+      setHandoffs(handoffData.handoffs || []);
     } catch {
       // ignore background refresh failures
+    }
+  };
+
+  const switchTab = (tab) => {
+    setActiveTab(tab);
+    if (tab !== "chatbot") {
+      refreshWorkspaceData();
     }
   };
 
@@ -428,31 +444,31 @@ export default function AgentConsole() {
         <nav className="sf-nav">
           <button
             className={`sf-nav-item ${activeTab === "dashboard" ? "active" : ""}`}
-            onClick={() => setActiveTab("dashboard")}
+            onClick={() => switchTab("dashboard")}
           >
             <LayoutGrid size={16} /> Dashboard
           </button>
           <button
             className={`sf-nav-item ${activeTab === "conversations" ? "active" : ""}`}
-            onClick={() => setActiveTab("conversations")}
+            onClick={() => switchTab("conversations")}
           >
             <MessageSquare size={16} /> Conversations
           </button>
           <button
             className={`sf-nav-item ${activeTab === "handoffs" ? "active" : ""}`}
-            onClick={() => setActiveTab("handoffs")}
+            onClick={() => switchTab("handoffs")}
           >
             <ArrowLeftRight size={16} /> Handoffs
           </button>
           <button
             className={`sf-nav-item ${activeTab === "tickets" ? "active" : ""}`}
-            onClick={() => setActiveTab("tickets")}
+            onClick={() => switchTab("tickets")}
           >
             <Ticket size={16} /> Tickets
           </button>
           <button
             className={`sf-nav-item ${activeTab === "chatbot" ? "active" : ""}`}
-            onClick={() => setActiveTab("chatbot")}
+            onClick={() => switchTab("chatbot")}
           >
             <Bot size={16} /> Chatbot
           </button>
@@ -918,7 +934,7 @@ export default function AgentConsole() {
                 <CustomerChat
                   embedded
                   selectedChatId={activeChatId}
-                  onConversationCreated={refreshConversations}
+                  onConversationCreated={refreshWorkspaceData}
                   onNewChat={() => setActiveChatId(null)}
                 />
               )}

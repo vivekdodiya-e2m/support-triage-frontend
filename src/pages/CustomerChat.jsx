@@ -86,6 +86,7 @@ export default function CustomerChat({
   const [closingChat, setClosingChat] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
   const lastLoadedChatRef = useRef(null);
   const cancelledRef = useRef(false);
 
@@ -117,6 +118,13 @@ export default function CustomerChat({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading, error]);
+
+  // Keep chat input focused whenever ready for typing.
+  useEffect(() => {
+    if (!loading && !isClosed) {
+      inputRef.current?.focus();
+    }
+  }, [loading, isClosed]);
 
   // Load a specific conversation when selected from the sidebar.
   useEffect(() => {
@@ -563,6 +571,7 @@ export default function CustomerChat({
           }}
         >
           <input
+            ref={inputRef}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder={
