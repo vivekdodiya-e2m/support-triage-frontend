@@ -301,6 +301,54 @@ export default function AgentConsole() {
     [tickets]
   );
 
+  const activityChart = useMemo(() => {
+    const days = [];
+    const today = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const label = d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      days.push({ key, label, total: 0, resolved: 0 });
+    }
+
+    const byKey = Object.fromEntries(days.map((d) => [d.key, d]));
+    for (const conv of conversations) {
+      if (!conv.created_at) continue;
+      const d = new Date(conv.created_at);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      if (byKey[key]) {
+        byKey[key].total += 1;
+        if (conv.status === "resolved") {
+          byKey[key].resolved += 1;
+        }
+      }
+    }
+
+    const maxVal = Math.max(1, ...days.map((d) => d.total));
+    const width = 600;
+    const leftPad = 36;
+    const rightPad = 20;
+    const topPad = 16;
+    const bottomY = 138;
+    const plotH = bottomY - topPad;
+    const stepX = (width - leftPad - rightPad) / (days.length - 1);
+
+    const points = days.map((d, idx) => {
+      const x = leftPad + idx * stepX;
+      const yTotal = bottomY - (d.total / maxVal) * plotH;
+      const yResolved = bottomY - (d.resolved / maxVal) * plotH;
+      return { ...d, x, yTotal, yResolved };
+    });
+
+    return {
+      points,
+      maxVal,
+      totalLine: points.map((p) => `${p.x},${p.yTotal}`).join(" "),
+      resolvedLine: points.map((p) => `${p.x},${p.yResolved}`).join(" "),
+    };
+  }, [conversations]);
+
   const filteredConversations = useMemo(() => {
     return conversations.filter((c) => {
       const matchesSearch =
@@ -619,19 +667,46 @@ export default function AgentConsole() {
                         </div>
                         <span className="sf-select">Last 7 days</span>
                       </div>
-                      <svg viewBox="0 0 600 170" width="100%" height="170">
+                      <div style={{ display: "flex", gap: 16, fontSize: 12, color: "var(--text-secondary)", marginBottom: 8 }}>
+                        <span><span style={{ color: "#7c5cff" }}>●</span> Conversations</span>
+                        <span><span style={{ color: "#10b981" }}>●</span> AI resolved</span>
+                      </div>
+                      <svg viewBox="0 0 600 165" width="100%" height="165">
+                        {[0, 0.5, 1].map((ratio) => {
+                          const y = 138 - ratio * 122;
+                          const val = Math.round(ratio * activityChart.maxVal);
+                          return (
+                            <g key={ratio}>
+                              <line x1="36" y1={y} x2="580" y2={y} stroke="#1e2235" strokeDasharray="3 3" />
+                              <text x="6" y={y + 4} fill="#64748b" fontSize="11">{val}</text>
+                            </g>
+                          );
+                        })}
                         <polyline
                           fill="none"
                           stroke="#7c5cff"
                           strokeWidth="2.5"
-                          points="20,120 110,95 200,110 290,60 380,85 470,40 570,65"
+                          points={activityChart.totalLine}
                         />
                         <polyline
                           fill="none"
                           stroke="#10b981"
                           strokeWidth="2.5"
-                          points="20,140 110,125 200,132 290,100 380,115 470,82 570,105"
+                          points={activityChart.resolvedLine}
                         />
+                        {activityChart.points.map((p) => (
+                          <g key={p.key}>
+                            <circle cx={p.x} cy={p.yTotal} r="4" fill="#7c5cff">
+                              <title>{`${p.label}: ${p.total} conversations, ${p.resolved} AI resolved`}</title>
+                            </circle>
+                            <circle cx={p.x} cy={p.yResolved} r="3.5" fill="#10b981">
+                              <title>{`${p.label}: ${p.resolved} AI resolved`}</title>
+                            </circle>
+                            <text x={p.x} y="158" textAnchor="middle" fill="#64748b" fontSize="11">
+                              {p.label}
+                            </text>
+                          </g>
+                        ))}
                       </svg>
                     </div>
 
