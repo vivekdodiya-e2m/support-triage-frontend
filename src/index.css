@@ -57,6 +57,12 @@ select {
 .sf-sidebar {
   width: 248px;
   flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
   display: flex;
