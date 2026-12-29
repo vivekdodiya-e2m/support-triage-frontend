@@ -87,11 +87,14 @@ function getTicketPreview(summary = "") {
 }
 
 function getConversationStatusBadge(conv) {
-  if (conv.current_agent === "human") {
-    return { label: "Escalated", cls: "escalated" };
+  if (conv.status === "human_completed") {
+    return { label: "Human Completed", cls: "resolved" };
   }
   if (conv.status === "resolved") {
     return { label: "AI Resolved", cls: "resolved" };
+  }
+  if (conv.current_agent === "human") {
+    return { label: "Escalated", cls: "escalated" };
   }
   return { label: "Active", cls: "active" };
 }
@@ -238,8 +241,14 @@ export default function AgentConsole() {
       setUpdatingTicketId(ticketId);
       const updated = await updateTicketStatus(ticketId, nextStatus);
       setTickets((prev) =>
-        prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
+        nextStatus === "resolved"
+          ? prev.filter((t) => t.id !== ticketId)
+          : prev.map((t) => (t.id === ticketId ? { ...t, ...updated } : t))
       );
+      if (nextStatus === "resolved" && selectedTicket?.id === ticketId) {
+        setSelectedTicket(null);
+      }
+      await refreshWorkspaceData();
     } catch (err) {
       console.error(err);
     } finally {
@@ -284,8 +293,12 @@ export default function AgentConsole() {
     [conversations]
   );
   const escalatedCount = useMemo(
-    () => conversations.filter((c) => c.current_agent === "human").length,
+    () => conversations.filter((c) => c.current_agent === "human" && c.status === "open").length,
     [conversations]
+  );
+  const openTickets = useMemo(
+    () => tickets.filter((t) => t.status !== "resolved"),
+    [tickets]
   );
 
   const filteredConversations = useMemo(() => {
@@ -863,7 +876,14 @@ export default function AgentConsole() {
                         </tr>
                       </thead>
                       <tbody>
-                        {tickets.map((t) => (
+                        {openTickets.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} style={{ textAlign: "center", color: "var(--text-muted)", padding: 28 }}>
+                              All tickets are resolved.
+                            </td>
+                          </tr>
+                        ) : (
+                          openTickets.map((t) => (
                           <tr key={t.id}>
                             <td>
                               <div style={{ fontWeight: 600, color: "#a78bfa" }}>
@@ -923,7 +943,8 @@ export default function AgentConsole() {
                               </button>
                             </td>
                           </tr>
-                        ))}
+                        ))
+                        )}
                       </tbody>
                     </table>
                   </div>
