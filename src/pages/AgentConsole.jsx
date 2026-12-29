@@ -25,6 +25,7 @@ import {
   getTickets,
   getHandoffs,
   getConversationTimeline,
+  getLlmMetrics,
   updateTicketStatus,
   assignTicket,
   updateTicketPriority,
@@ -104,6 +105,7 @@ export default function AgentConsole() {
   const [conversations, setConversations] = useState([]);
   const [tickets, setTickets] = useState([]);
   const [handoffs, setHandoffs] = useState([]);
+  const [llmMetrics, setLlmMetrics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -160,14 +162,16 @@ export default function AgentConsole() {
     const user = getStoredUser();
     if (!token || user?.role === "customer") return;
     try {
-      const [convData, ticketData, handoffData] = await Promise.all([
+      const [convData, ticketData, handoffData, metricsData] = await Promise.all([
         getConversations(),
         getTickets(),
         getHandoffs(),
+        getLlmMetrics().catch(() => null),
       ]);
       setConversations(convData.conversations || []);
       setTickets(ticketData.tickets || []);
       setHandoffs(handoffData.handoffs || []);
+      if (metricsData) setLlmMetrics(metricsData);
     } catch {
       // ignore background refresh failures
     }
@@ -201,15 +205,17 @@ export default function AgentConsole() {
       setLoading(true);
       setError("");
 
-      const [convData, ticketData, handoffData] = await Promise.all([
+      const [convData, ticketData, handoffData, metricsData] = await Promise.all([
         getConversations(),
         getTickets(),
         getHandoffs(),
+        getLlmMetrics().catch(() => null),
       ]);
 
       setConversations(convData.conversations || []);
       setTickets(ticketData.tickets || []);
       setHandoffs(handoffData.handoffs || []);
+      if (metricsData) setLlmMetrics(metricsData);
     } catch (err) {
       console.error(err);
       setError("Could not load workspace data. Check backend connection.");
@@ -750,6 +756,76 @@ export default function AgentConsole() {
                         </div>
                       </div>
                     </div>
+                  </section>
+
+                  <section className="sf-card" style={{ marginBottom: 20 }}>
+                    <div className="sf-card-header">
+                      <div>
+                        <h3>LLM provider traffic</h3>
+                        <p>Recent API calls to Groq (primary) and NVIDIA NIM (failover)</p>
+                      </div>
+                      <span className="sf-pill active">
+                        Failovers: {llmMetrics?.failovers ?? 0}
+                      </span>
+                    </div>
+
+                    {(() => {
+                      const groqCalls = llmMetrics?.groq?.calls ?? 0;
+                      const nvidiaCalls = llmMetrics?.nvidia?.calls ?? 0;
+                      const totalCalls = groqCalls + nvidiaCalls;
+                      const groqPct = totalCalls > 0 ? Math.round((groqCalls / totalCalls) * 100) : 50;
+                      const nvidiaPct = totalCalls > 0 ? 100 - groqPct : 50;
+                      return (
+                        <>
+                          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 14, marginBottom: 14 }}>
+                            <div className="sf-agent-row">
+                              <div>
+                                <div className="sf-agent-name">Groq (Primary)</div>
+                                <div className="sf-agent-desc">
+                                  {llmMetrics?.groq?.model || "openai/gpt-oss-20b"} · {llmMetrics?.groq?.success ?? 0} ok / {llmMetrics?.groq?.rate_limited ?? 0} rate-limited
+                                </div>
+                              </div>
+                              <div style={{ textAlign: "right" }}>
+                                <div style={{ fontSize: 22, fontWeight: 700, color: "#a78bfa" }}>{groqCalls}</div>
+                                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>calls</div>
+                              </div>
+                            </div>
+
+                            <div className="sf-agent-row">
+                              <div>
+                                <div className="sf-agent-name">NVIDIA NIM (Fallback)</div>
+                                <div className="sf-agent-desc">
+                                  {llmMetrics?.nvidia?.model || "meta/llama-3.1-70b-instruct"} · {llmMetrics?.nvidia?.success ?? 0} ok / {llmMetrics?.nvidia?.rate_limited ?? 0} rate-limited
+                                </div>
+                              </div>
+                              <div style={{ textAlign: "right" }}>
+                                <div style={{ fontSize: 22, fontWeight: 700, color: "#34d399" }}>{nvidiaCalls}</div>
+                                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>calls</div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ height: 8, borderRadius: 999, overflow: "hidden", background: "var(--bg-canvas)", display: "flex", marginBottom: 12 }}>
+                            <div style={{ width: `${groqPct}%`, background: "#7c5cff", transition: "width 0.3s ease" }} />
+                            <div style={{ width: `${nvidiaPct}%`, background: "#10b981", transition: "width 0.3s ease" }} />
+                          </div>
+
+                          {llmMetrics?.recent?.length > 0 && (
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                              {llmMetrics.recent.slice(0, 8).map((ev, i) => (
+                                <span
+                                  key={i}
+                                  className={`sf-pill ${ev.outcome === "success" ? (ev.provider === "nvidia" ? "resolved" : "active") : "escalated"}`}
+                                  style={{ fontSize: 11 }}
+                                >
+                                  {ev.provider.toUpperCase()} · {ev.outcome === "success" ? "OK" : ev.outcome === "rate_limited" ? "429" : "ERR"}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                   </section>
 
                   <section className="sf-card">

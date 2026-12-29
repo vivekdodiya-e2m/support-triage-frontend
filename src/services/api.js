@@ -135,4 +135,9 @@ export const closeConversation = async (conversationId) => {
   return response.data;
 };
 
+export const getLlmMetrics = async () => {
+  const response = await api.get("/api/metrics/llm");
+  return response.data;
+};
+
 export default api;
